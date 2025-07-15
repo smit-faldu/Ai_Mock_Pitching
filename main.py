@@ -712,7 +712,7 @@ async def get_personas():
                     "What are your unit economics?",
                     "What evidence do you have of product-market fit?"
                 ],
-                "sample_voice": "/api/sample-voice/skeptical"
+                "sample_voice": "https://ai-mock-pitching-427457295403.europe-west1.run.app/api/sample-voice/skeptical"
             },
             "technical": {
                 "name": "Dr. Alex Chen",
@@ -738,7 +738,7 @@ async def get_personas():
                     "How do you handle data security?",
                     "What's your development methodology?"
                 ],
-                "sample_voice": "/api/sample-voice/technical"
+                "sample_voice": "https://ai-mock-pitching-427457295403.europe-west1.run.app/api/sample-voice/technical"
             },
             "friendly": {
                 "name": "Michael Thompson",
@@ -764,7 +764,7 @@ async def get_personas():
                     "What's your long-term vision?",
                     "How can I help you succeed?"
                 ],
-                "sample_voice": "/api/sample-voice/friendly"
+                "sample_voice": "https://ai-mock-pitching-427457295403.europe-west1.run.app/api/sample-voice/friendly"
             }
         }
         
