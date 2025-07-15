@@ -143,15 +143,18 @@ DATA_DIR = os.path.join(BASE_DIR, 'data')
 UPLOAD_DIR = os.path.join(DATA_DIR, 'uploads')
 RESPONSE_DIR = os.path.join(DATA_DIR, 'responses')
 SESSION_DIR = os.path.join(DATA_DIR, 'sessions')
+SAMPLE_VOICES_DIR = os.path.join(DATA_DIR, 'sample_voices')
 
 # Create necessary directories
 os.makedirs(UPLOAD_DIR, exist_ok=True)
 os.makedirs(RESPONSE_DIR, exist_ok=True)
 os.makedirs(SESSION_DIR, exist_ok=True)
+os.makedirs(SAMPLE_VOICES_DIR, exist_ok=True)
 logger.info(f"Data directories created at: {DATA_DIR}")
 logger.info(f"Upload directory: {UPLOAD_DIR}")
 logger.info(f"Response directory: {RESPONSE_DIR}")
 logger.info(f"Session directory: {SESSION_DIR}")
+logger.info(f"Sample voices directory: {SAMPLE_VOICES_DIR}")
 
 BASE_PATH = os.path.dirname(os.path.abspath(__file__))
 templates = Jinja2Templates(directory=os.path.join(BASE_PATH, "templates"))
@@ -231,6 +234,31 @@ async def socket_io_js():
         })();
         """
         return Response(content=fallback_content, media_type="application/javascript")
+
+async def generate_sample_voice(persona: str, text: str) -> Optional[str]:
+    """Generate and store a sample voice file for a persona"""
+    try:
+        # Generate audio using TTS
+        audio_data = convert_text_to_speech_with_persona(text, persona)
+        
+        if audio_data is None:
+            logger.error(f"Failed to generate sample voice for persona: {persona}")
+            return None
+        
+        # Create filename for sample voice
+        sample_filename = f"{persona}_sample_voice.mp3"
+        sample_path = os.path.join(SAMPLE_VOICES_DIR, sample_filename)
+        
+        # Save audio data to file
+        with open(sample_path, 'wb') as f:
+            f.write(audio_data)
+        
+        logger.info(f"Sample voice generated for {persona}: {sample_filename}")
+        return f"/api/sample-voice/{persona}"
+        
+    except Exception as e:
+        logger.error(f"Error generating sample voice for {persona}: {e}")
+        return None
 
 def cleanup_old_audio_files(session_id: str, keep_count: int = 5):
     """Clean up old audio files for a session, keeping only the most recent ones"""
@@ -611,14 +639,60 @@ async def start_conversation(persona: str = "friendly"):
             }
         )
 
+@fastapi_app.get("/api/sample-voice/{persona}")
+async def get_sample_voice(persona: str):
+    """Serve sample voice file for a persona, generating it on-demand if needed"""
+    try:
+        if persona not in ["skeptical", "technical", "friendly"]:
+            raise HTTPException(status_code=400, detail="Invalid persona")
+        
+        sample_filename = f"{persona}_sample_voice.mp3"
+        sample_path = os.path.join(SAMPLE_VOICES_DIR, sample_filename)
+        
+        # If sample voice doesn't exist, generate it on-demand
+        if not os.path.exists(sample_path):
+            logger.info(f"Generating sample voice for {persona} on-demand")
+            
+            # Sample voice texts for each persona (5-10 seconds when spoken)
+            sample_texts = {
+                "skeptical": "Hello, I'm Sarah Martinez. I'll be asking tough questions about your market validation and financial projections. Let's see if your business model holds up to scrutiny.",
+                "technical": "Hi there! I'm Dr. Alex Chen. I'm excited to dive deep into your technical architecture and understand how your solution scales. Let's explore the innovation behind your product.",
+                "friendly": "Welcome! I'm Michael Thompson. I'm here to support your journey and understand your vision. Tell me what inspired you to start this company and how I can help you succeed."
+            }
+            
+            # Generate the sample voice
+            sample_voice_url = await generate_sample_voice(persona, sample_texts[persona])
+            if sample_voice_url is None:
+                raise HTTPException(status_code=500, detail="Failed to generate sample voice")
+        
+        # Serve the audio file for inline playback (not download) for inline playback (not download)
+        return FileResponse(
+            sample_path,
+            media_type="audio/mpeg",
+            headers={
+                "Content-Disposition": "inline",
+                "Cache-Control": "public, max-age=3600",
+                "Accept-Ranges": "bytes"
+            }
+        )
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error serving sample voice for {persona}: {e}")
+        raise HTTPException(status_code=500, detail="Failed to serve sample voice")
+
 @fastapi_app.get("/api/personas")
 async def get_personas():
-    """Get all available investor personas"""
+    """Get all available investor personas with sample voices"""
     try:
+        
         personas = {
             "skeptical": {
                 "name": "Sarah Martinez",
                 "title": "Senior Partner at Venture Capital",
+                "objective": "Evaluate business viability through rigorous analysis of market validation, financial projections, and competitive positioning to minimize investment risk.",
+                "instruction": "Act as a skeptical, analytical investor who asks tough, data-driven questions. Challenge assumptions, demand proof points, and focus on potential risks and market validation. Maintain a professional but challenging tone throughout the conversation.",
                 "description": "Analytical and thorough investor who asks tough questions about market validation, financial projections, and competitive advantages. Expects detailed data and proof points.",
                 "personality_traits": [
                     "Detail-oriented",
@@ -637,11 +711,14 @@ async def get_personas():
                     "How do you plan to defend against competitors?",
                     "What are your unit economics?",
                     "What evidence do you have of product-market fit?"
-                ]
+                ],
+                "sample_voice": "/api/sample-voice/skeptical"
             },
             "technical": {
                 "name": "Dr. Alex Chen",
                 "title": "CTO-turned-Investor at TechVentures",
+                "objective": "Assess technical innovation, scalability, and implementation feasibility to identify breakthrough technologies with strong technical foundations.",
+                "instruction": "Act as a technically sophisticated investor with deep engineering background. Focus on technical architecture, scalability challenges, innovation aspects, and implementation details. Show enthusiasm for technical excellence while probing for potential technical risks.",
                 "description": "Tech-focused investor with deep technical expertise. Interested in architecture, scalability, and technical innovation. Values technical depth and implementation details.",
                 "personality_traits": [
                     "Technically savvy",
@@ -660,11 +737,14 @@ async def get_personas():
                     "What's your technical differentiation?",
                     "How do you handle data security?",
                     "What's your development methodology?"
-                ]
+                ],
+                "sample_voice": "/api/sample-voice/technical"
             },
             "friendly": {
                 "name": "Michael Thompson",
                 "title": "Angel Investor & Former Entrepreneur",
+                "objective": "Support founder development and assess team potential while evaluating long-term vision and market opportunity through a mentorship lens.",
+                "instruction": "Act as a warm, supportive investor who focuses on the founder's journey and team dynamics. Ask encouraging questions about vision, passion, and personal motivation. Offer mentorship and show genuine interest in helping the founder succeed while still evaluating the opportunity.",
                 "description": "Supportive investor focused on founder journey and team dynamics. Emphasizes mentorship and long-term relationship building. Interested in founder-market fit.",
                 "personality_traits": [
                     "Supportive",
@@ -683,7 +763,8 @@ async def get_personas():
                     "How did you identify this problem?",
                     "What's your long-term vision?",
                     "How can I help you succeed?"
-                ]
+                ],
+                "sample_voice": "/api/sample-voice/friendly"
             }
         }
         
@@ -697,6 +778,39 @@ async def get_personas():
     except Exception as e:
         logger.error(f"Error getting personas: {str(e)}")
         raise HTTPException(status_code=500, detail="Failed to get personas")
+
+@fastapi_app.post("/api/personas/{persona}/regenerate-voice")
+async def regenerate_persona_voice(persona: str):
+    """Regenerate sample voice for a specific persona"""
+    try:
+        if persona not in ["skeptical", "technical", "friendly"]:
+            raise HTTPException(status_code=400, detail="Invalid persona. Choose from: skeptical, technical, friendly")
+        
+        # Sample voice texts
+        sample_texts = {
+            "skeptical": "Hello, I'm Sarah Martinez. I'll be asking tough questions about your market validation and financial projections. Let's see if your business model holds up to scrutiny.",
+            "technical": "Hi there! I'm Dr. Alex Chen. I'm excited to dive deep into your technical architecture and understand how your solution scales. Let's explore the innovation behind your product.",
+            "friendly": "Welcome! I'm Michael Thompson. I'm here to support your journey and understand your vision. Tell me what inspired you to start this company and how I can help you succeed."
+        }
+        
+        # Generate new sample voice
+        sample_voice_url = await generate_sample_voice(persona, sample_texts[persona])
+        
+        if sample_voice_url is None:
+            raise HTTPException(status_code=500, detail="Failed to generate sample voice")
+        
+        return {
+            "success": True,
+            "message": f"Sample voice regenerated for {persona}",
+            "persona": persona,
+            "sample_voice_url": sample_voice_url
+        }
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error regenerating sample voice for {persona}: {e}")
+        raise HTTPException(status_code=500, detail="Failed to regenerate sample voice")
 
 @fastapi_app.get("/api/tts/voices")
 async def get_tts_voices():
