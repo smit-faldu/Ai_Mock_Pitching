@@ -13,6 +13,10 @@ import logging
 from fastapi.templating import Jinja2Templates
 from fastapi.staticfiles import StaticFiles
 
+# Load environment variables
+from dotenv import load_dotenv
+load_dotenv()
+
 # Configure logging first
 logging.basicConfig(level=logging.INFO, 
                     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
@@ -370,6 +374,132 @@ async def test_tts(
     except Exception as e:
         logger.error(f"TTS test failed: {str(e)}")
         raise HTTPException(status_code=500, detail=f"TTS test failed: {str(e)}")
+
+@fastapi_app.get("/api/tts/status")
+async def get_tts_status():
+    """Get status of both ElevenLabs and Google Cloud TTS services"""
+    try:
+        from app.services.enhanced_text_to_speech import get_tts_status
+        status = get_tts_status()
+        return {
+            "success": True,
+            "services": status
+        }
+    except Exception as e:
+        logger.error(f"Error getting TTS status: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Error getting TTS status: {str(e)}")
+
+@fastapi_app.get("/api/tts/voices")
+async def get_available_voices():
+    """Get available voices from both TTS services"""
+    try:
+        from app.services.enhanced_text_to_speech import list_available_voices
+        voices = list_available_voices()
+        return {
+            "success": True,
+            "voices": voices
+        }
+    except Exception as e:
+        logger.error(f"Error getting available voices: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Error getting available voices: {str(e)}")
+
+@fastapi_app.post("/api/tts/test-all-personas")
+async def test_all_personas_endpoint():
+    """Test all personas with both TTS services"""
+    try:
+        from app.services.enhanced_text_to_speech import test_all_personas
+        test_text = "Hello! I'm excited to hear about your business idea. Can you tell me more about your target market?"
+        results = test_all_personas(test_text)
+        return {
+            "success": True,
+            "test_text": test_text,
+            "results": results
+        }
+    except Exception as e:
+        logger.error(f"Error testing all personas: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Error testing all personas: {str(e)}")
+
+@fastapi_app.get("/api/tts/test-elevenlabs")
+async def test_elevenlabs_only(
+    text: str = "Hello! This is a test of ElevenLabs TTS system.",
+    persona: str = "friendly"
+):
+    """Test ElevenLabs TTS specifically"""
+    try:
+        from app.services.enhanced_text_to_speech import tts_service
+        
+        logger.info(f"Testing ElevenLabs TTS with text: '{text}' and persona: '{persona}'")
+        
+        # Test ElevenLabs only
+        audio_data = tts_service.test_elevenlabs_only(persona, text)
+        
+        if audio_data is None:
+            return {
+                "success": False,
+                "message": "ElevenLabs TTS not available or failed",
+                "text": text,
+                "persona": persona,
+                "available": tts_service.elevenlabs_client.available
+            }
+        
+        # Convert to base64 for JSON response
+        import base64
+        audio_base64 = base64.b64encode(audio_data).decode('utf-8')
+        
+        return {
+            "success": True,
+            "message": "ElevenLabs TTS generated successfully",
+            "text": text,
+            "persona": persona,
+            "audio_data": audio_base64,
+            "audio_size": len(audio_data),
+            "service": "elevenlabs"
+        }
+        
+    except Exception as e:
+        logger.error(f"ElevenLabs TTS test failed: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"ElevenLabs TTS test failed: {str(e)}")
+
+@fastapi_app.get("/api/tts/test-google-cloud")
+async def test_google_cloud_only(
+    text: str = "Hello! This is a test of Google Cloud TTS system.",
+    persona: str = "friendly"
+):
+    """Test Google Cloud TTS specifically"""
+    try:
+        from app.services.enhanced_text_to_speech import tts_service
+        
+        logger.info(f"Testing Google Cloud TTS with text: '{text}' and persona: '{persona}'")
+        
+        # Test Google Cloud only
+        audio_data = tts_service.test_google_cloud_only(persona, text)
+        
+        if audio_data is None:
+            return {
+                "success": False,
+                "message": "Google Cloud TTS not available or failed",
+                "text": text,
+                "persona": persona,
+                "available": tts_service.google_client is not None
+            }
+        
+        # Convert to base64 for JSON response
+        import base64
+        audio_base64 = base64.b64encode(audio_data).decode('utf-8')
+        
+        return {
+            "success": True,
+            "message": "Google Cloud TTS generated successfully",
+            "text": text,
+            "persona": persona,
+            "audio_data": audio_base64,
+            "audio_size": len(audio_data),
+            "service": "google_cloud"
+        }
+        
+    except Exception as e:
+        logger.error(f"Google Cloud TTS test failed: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Google Cloud TTS test failed: {str(e)}")
 
 @fastapi_app.post("/pitch")
 async def process_pitch(

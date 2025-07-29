@@ -18,16 +18,48 @@ from langchain.schema import SystemMessage, HumanMessage, AIMessage
 # Configure logging
 logger = logging.getLogger(__name__)
 
-# Initialize Gemini API
-genai.configure(api_key=os.getenv("GEMINI_API_KEY"))
+# Global LLM instance
+llm = None
 
-# Initialize LangChain LLM with API key from environment
-llm = ChatGoogleGenerativeAI(
-    model=os.getenv("GEMINI_MODEL","gemini-2.5-flash-lite-preview-06-17"),
-    google_api_key=os.getenv("GEMINI_API_KEY"),
-    temperature=0.7,
-    convert_system_message_to_human=True
-)
+def initialize_llm():
+    """Initialize the LLM with proper error handling"""
+    global llm
+    
+    if llm is not None:
+        return llm
+    
+    try:
+        # Get API key from environment
+        api_key = os.getenv("GEMINI_API_KEY")
+        if not api_key:
+            logger.error("GEMINI_API_KEY not found in environment variables")
+            raise ValueError("GEMINI_API_KEY is required")
+        
+        # Initialize Gemini API
+        genai.configure(api_key=api_key)
+        
+        # Initialize LangChain LLM with API key from environment
+        llm = ChatGoogleGenerativeAI(
+            model=os.getenv("GEMINI_MODEL", "gemini-2.5-flash-lite-preview-06-17"),
+            google_api_key=api_key,
+            temperature=0.7,
+            convert_system_message_to_human=True
+        )
+        
+        logger.info("✅ Gemini LLM initialized successfully")
+        return llm
+        
+    except Exception as e:
+        logger.error(f"❌ Failed to initialize Gemini LLM: {str(e)}")
+        raise e
+
+# Initialize LLM on module load with error handling
+try:
+    llm = initialize_llm()
+except Exception as e:
+    logger.warning(f"⚠️ LLM initialization failed during module import: {str(e)}")
+    logger.info("📝 LLM will be initialized when first used")
+    llm = None
 
 # Enhanced investor personas with detailed psychological profiles and questioning methodologies
 INVESTOR_PERSONAS = {
@@ -1247,8 +1279,15 @@ class ImprovedConversationContext:
 class ImprovedIntelligentAIAgent:
     """Enhanced AI agent with single-question focus and better stage management"""
     
-    def __init__(self, llm=None):
-        self.llm = llm or llm  # Use the global llm instance
+    def __init__(self, llm_instance=None):
+        # Ensure LLM is initialized
+        if llm_instance is None:
+            global llm
+            if llm is None:
+                llm = initialize_llm()
+            self.llm = llm
+        else:
+            self.llm = llm_instance
         self.conversations = {}
     
     def start_conversation(self, conversation_id: str, persona: str = "friendly") -> ImprovedConversationContext:
@@ -1309,7 +1348,12 @@ improved_agent = None
 
 def initialize_improved_agent():
     """Initialize the improved agent"""
-    global improved_agent
+    global improved_agent, llm
+    
+    # Ensure LLM is initialized first
+    if llm is None:
+        llm = initialize_llm()
+    
     improved_agent = ImprovedIntelligentAIAgent(llm)
     return improved_agent
 

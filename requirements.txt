@@ -99,3 +99,5 @@ moviepy==1.0.3
 cvzone==1.6.1
 tensorflow==2.19.0
 protobuf==4.25.3
+elevenlabs==1.2.2
+python-dotenv==1.1.1
