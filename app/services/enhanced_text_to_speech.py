@@ -14,7 +14,7 @@ logger = logging.getLogger(__name__)
 # ElevenLabs voice configurations for different personas
 ELEVENLABS_PERSONA_VOICES = {
     "skeptical": {
-        "voice_id": "21m00Tcm4TlvDq8ikWAM",  # Rachel - Professional, authoritative female voice
+        "voice_id": "tKZQTIqwDrPzLv6MrPxF",  # Rachel - Professional, authoritative female voice
         "model_id": "eleven_multilingual_v2",
         "voice_settings": {
             "stability": 0.75,
@@ -24,7 +24,7 @@ ELEVENLABS_PERSONA_VOICES = {
         }
     },
     "technical": {
-        "voice_id": "29vD33N1CtxCmqQRPOHJ",  # Drew - Enthusiastic male voice
+        "voice_id": "3gsg3cxXyFLcGIfNbM6C",  # Drew - Enthusiastic male voice
         "model_id": "eleven_multilingual_v2", 
         "voice_settings": {
             "stability": 0.65,
@@ -34,7 +34,7 @@ ELEVENLABS_PERSONA_VOICES = {
         }
     },
     "friendly": {
-        "voice_id": "EXAVITQu4vr4xnSDxMaL",  # Bella - Warm, friendly female voice
+        "voice_id": "wlmwDR77ptH6bKHZui0l",  # Bella - Warm, friendly female voice
         "model_id": "eleven_multilingual_v2",
         "voice_settings": {
             "stability": 0.70,
